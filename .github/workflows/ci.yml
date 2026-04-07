@@ -1,0 +1,34 @@
+name: CI Pipeline
+
+on:
+  repository_dispatch:
+    types: [gitlab-trigger]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Create Dockerfile if not exists
+        run: |
+          if [ ! -f Dockerfile ]; then
+          cat <<EOF > Dockerfile
+          FROM python:3.9
+          WORKDIR /app
+          COPY . .
+          RUN pip install -r requirements.txt
+          CMD ["python", "app.py"]
+          EOF
+          fi
+
+      - name: Login to GHCR
+        run: echo ${{ secrets.GHCR_TOKEN }} | docker login ghcr.io -u USERNAME --password-stdin
+
+      - name: Build Image
+        run: docker build -t ghcr.io/USERNAME/app:${{ github.sha }} .
+
+      - name: Push Image
+        run: docker push ghcr.io/USERNAME/app:${{ github.sha }}
